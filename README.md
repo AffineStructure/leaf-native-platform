@@ -1,88 +1,69 @@
-# Leaf Native Audio
+# LEAF Native Platform
 
-A small stereo mixer in C for applications with a 32-bit CPU, a fixed update
-rate and a tight memory budget. It runs without heap allocation, file access,
-floating point or an audio device. One application can host several independent
-streams by giving each its own state.
+A small C platform for porting games to Windows CE on SH-4. It grew out of
+experiments running two native game builds in a stationary Nissan LEAF head
+unit emulator. The application brings its own game logic. This project handles
+the frame loop, buttons, display, sound timing, mixer and save validation.
 
-This repository contains the sample mixer and a fractional block clock. The
-application supplies decoded voice commands, source buffers and a playback
-device. A private Windows CE experiment on an emulated SH-4 used this same
-mixer object in two separate applications. The tests here run entirely on
-synthetic data.
+**Start with `make demo`.** The example runs a moving square through 120 frames
+of input, rasterization, presentation and silent audio. It needs a C11 compiler
+and Make. No game data, firmware, network access or sound device is needed.
 
-## Run the tests
-
-With a C11 compiler and Make, run `make test`. The tests check gain and stereo
-placement, fractional stepping, loop wrap, one-shot reverse playback, muted
-advancement, two packed blocks, cache changes, pulse/wave/noise state, output
-packing, DC response, clipping and the cumulative sample count over 600 ticks.
-
-- `make check` adds address and undefined-behavior sanitizers plus a Python 3
-  file audit. In a Git checkout the audit examines the index. Stage intended
-  additions first. In an exported source tree it checks files outside build/.
-- `make test-sh4` runs the same arithmetic tests with sh4-linux-gnu-gcc and
-  qemu-sh4 on Linux. Set SH4_CC and SH4_RUN to change those tool names. The
-  freestanding test uses only the Linux exit system call.
-- `make clean` deletes the generated build directory.
-
-## Integrate a stream
-
-Build [leaf_pcm.c](lib/leaf_pcm.c) with the headers in lib/. Start each stream
-with zeroed filter state and counters. This example mixes one uncompressed
-voice. The caller owns all buffers and keeps the voice cursor between ticks.
-
-```c
-#include "leaf_pcm.h"
-#include "leaf_clock.h"
-
-typedef struct {
-    LeafPair bus[224];
-    uint32_t pcm[370];
-    uint32_t fraction;
-    LeafOutput output;
-    LeafStats stats;
-} Stream;
-
-unsigned render_tick(Stream *s, LeafVoice *v) {
-    leaf_clear(s->bus, 224);
-    if (v->pos < v->length)
-        leaf_voice(s->bus, 224, v, 0, 0, 1);
-    unsigned count = leaf_next_block(&s->fraction);
-    return leaf_output(&s->output, s->bus, 224, s->pcm, count, &s->stats);
-}
+```sh
+make demo
+make test
+make check
 ```
 
-Set `source` to a valid signed 8-bit sample buffer, `length` to its sample
-count, `step` to `1u << 23` for normal rate, and both gains to values from 0
-through 255. A forward loop starts at `loop`. For reverse one-shots, start at
-`length - 1`. Add more voices or chip channels before calling leaf_output.
-Passing zero for mix advances a voice using the same cursor arithmetic.
+On the test machines the demo printed `120 frames, 44301 stereo frames, LCD
+f2037ec5`. The last value is a diagnostic checksum over the little-endian
+800 × 480 surface. `make check` also runs the address and undefined-behavior
+sanitizers, two timing tests and a Python 3 file audit. The audit uses the
+index in a Git checkout. Stage intended file additions before running it.
 
-Each input tick lasts 4389/262144 seconds. At 22,050 Hz the block clock
-alternates between 369 and 370 stereo frames as needed. Submit exactly the
-returned frame count. The low 16 bits hold signed left and the high 16 bits
-hold signed right. On a little-endian host this is interleaved S16_LE. Output
-uses linear interpolation within each block and holds the final input sample
-at the boundary. Keep the DC filter state across calls. Stats report frames,
-active frames, peak magnitude and limited channel samples. The embedding
-application owns voice, chip and error counters.
+## What runs where
 
-## Input contract and limits
+| Component | Interface |
+| --- | --- |
+| [Frame loop and controls](platform/leaf.h) | Supply step, render, present, VBlank and additional sound callbacks |
+| [Display](platform/leaf.c) | Scale 240 × 160 RGB565 pixels by 3 and center them with 40-pixel margins |
+| [Retained rows](platform/leaf_rows.h) | Reuse pixels only when the inputs for that row are unchanged |
+| [Windows CE](platform/wince.c) | A GDI surface and a local clock through the external SH-4 ABI bridge |
+| [Stereo mixer](docs/audio.md) | Integer PCM, chip channels, sample-rate conversion and output counters |
+| [Save slots](platform/leaf_save.h) | Validate both generations of a rotating 128 KiB flash save using a supplied layout |
+| [Frame analysis](tools/timing.py) | Detect sequence gaps and report presentation times and the slowest rolling window |
 
-- Use a two's-complement target with 32-bit int and arithmetic signed right
-  shift. The caller validates pointers, extents, lifetimes and stream state.
-  This library has no file parser. Treat buffers as immutable during playback.
-- Keep the bus length between 1 and 512 and provide up to 2,048 output words.
-  The reference budget is 12 sample voices and four chip channels. Limit
-  chip gains to 0–1024 and the phase step to at most 0xff000000. Keep each
-  bus component within ±1,000,000 to leave headroom for interpolation.
-- Compressed data uses a signed initial byte per 64 samples, then 63 indices
-  packed low nibble first in 32 bytes. Provide a complete final block and
-  a 16-entry signed delta table. Reset the per-voice cache if that table or
-  the contents at an existing source address change.
-- Chip channels are approximations. Reverb, sequencing, resource loading,
-  device buffering and scheduling belong to the application. Tests validate
-  computation and portability. They do not measure listening quality.
+The private port uses the core display, input, retained-row and mixer code.
+It has its own head-unit display transport. The standalone CE example uses
+GDI, which lets a new application supply a normal device context. The private
+game adapters, rendering dependencies, emulator, linked applications, original
+games, firmware, recordings and test saves are outside this repository.
 
-See [the release checklist](RELEASE.md) for the scope and review status.
+## SH-4 and Windows CE
+
+On Linux, `make test-sh4` needs sh4-linux-gnu-gcc and qemu-sh4. Override SH4_CC
+and SH4_RUN to select other tool paths. It runs the same C tests with a
+freestanding Linux entry point. It does not boot Windows CE.
+
+For a CE executable, provide an external SH-4 GCC toolchain, binutils,
+Python 3 with pyelftools, and a local copy of the
+[LeafMod CE build tools](https://github.com/wbielak-stack/OSM2Leaf/tree/main/leafmod).
+Keep mkpe.py, ce.h and cecall.S together. From the repository root run
+
+```sh
+make ce LEAF_MKPE=/path/to/leafmod/zrodla/mkpe.py
+```
+
+This compiles [the example](examples/probe.c) to `build/probe.exe` for CE 5
+on little-endian SH-4. Its CE entry point opens a screen DC, presents 120
+frames and releases the DC. The cross-build and PE format have been checked.
+GDI support depends on the target image. Use a disposable simulator session.
+No flashing or on-car installation tools are provided.
+
+## Bring your own application
+
+Read the [porting guide](docs/porting.md) and [audio notes](docs/audio.md).
+For an example of the host callbacks, see [probe.c](examples/probe.c).
+The platform is experimental. A game integration still needs its own source,
+resource loader, graphics logic and tested save layout. Check the
+[release checklist](RELEASE.md) before redistributing code.

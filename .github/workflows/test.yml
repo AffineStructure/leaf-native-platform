@@ -1,4 +1,4 @@
-name: Audio core
+name: Native platform
 on: [push, pull_request]
 permissions:
   contents: read
@@ -13,3 +13,11 @@ jobs:
         with:
           persist-credentials: false
       - run: make check CC=${{ matrix.cc }}
+  sh4:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y gcc-sh4-linux-gnu qemu-user
+      - run: make test-sh4

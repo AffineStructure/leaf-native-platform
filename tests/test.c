@@ -117,6 +117,7 @@ static int check_output(void) {
     return 0;
 }
 
+int platform_tests(void);
 int test_all(void) {
     int r = check_voice();
     if (!r)
@@ -125,6 +126,8 @@ int test_all(void) {
         r = check_chip();
     if (!r)
         r = check_output();
+    if (!r)
+        r = platform_tests();
     return r;
 }
 #ifndef TEST_FREESTANDING
@@ -133,7 +136,7 @@ int main(void) {
     if (line)
         fprintf(stderr, "Failed on line %d\n", line);
     else
-        puts("PASS voices, delta blocks, chip channels, output and rate");
+        puts("PASS audio, cadence, input, presentation, dirty rows, RTC and save recovery");
     return line != 0;
 }
 #endif

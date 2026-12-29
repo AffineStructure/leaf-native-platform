@@ -39,3 +39,10 @@
 .env*
 *.pem
 *.key
+__pycache__/
+*.pyc
+*.ring
+*.sock
+*.qcow2
+*.elf
+*.bundle

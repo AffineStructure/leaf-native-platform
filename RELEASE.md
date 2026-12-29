@@ -5,7 +5,7 @@ Review authorship, provenance and licensing before distributing new releases.
 
 ## Included
 
-- The C mixer and clock, a Makefile, test code, file checks, documentation and
+- The C platform, Windows CE adapter, mixer, synthetic example, tests, file checks and
   a continuous integration workflow.
 - The SH-4 test entry point is specific to Linux user-mode emulation. It
   exercises the same mixer as the native host tests.
