@@ -1,6 +1,7 @@
 #include "leaf_rows.h"
 /* All inputs are aligned words. This translation unit uses -fno-strict-aliasing. */
-static int changed(uint32_t *last, const uint32_t *src, unsigned n) {
+static int changed(uint32_t *last, const uint32_t *src, unsigned n,
+                   LeafTilePages *pages) {
     unsigned i = 0;
     while (i < n && !((src[i] ^ last[i]) | (src[i + 1] ^ last[i + 1]) |
                       (src[i + 2] ^ last[i + 2]) | (src[i + 3] ^ last[i + 3])))
@@ -11,6 +12,9 @@ static int changed(uint32_t *last, const uint32_t *src, unsigned n) {
     for (; i < n; i += 4) {
         if (src[i] != last[i] || src[i + 1] != last[i + 1] || src[i + 2] != last[i + 2] ||
             src[i + 3] != last[i + 3]) {
+            /* Each aligned 16-byte group stays within a single page. */
+            if (pages)
+                leaf_tile_mark(pages, (uint16_t)(i * 4));
             for (unsigned j = 0; j < 4; j++)
                 last[i + j] = src[i + j];
         }
@@ -34,6 +38,16 @@ static void damage(LeafRows *s, uint32_t a) {
 }
 void leaf_rows_begin(LeafRows *s, const void *image, const void *tiles, const void *palette,
                      const void *sprites, int stable) {
+    leaf_rows_begin_tracked(s, image, tiles, palette, sprites, stable, NULL);
+}
+void leaf_rows_begin_tracked(LeafRows *s, const void *image, const void *tiles,
+                             const void *palette, const void *sprites, int stable,
+                             LeafTilePages *pages) {
+    int refresh = !stable || !s->valid || s->image != image;
+    if (pages) {
+        for (unsigned i = 0; i < 16; ++i)
+            pages->bits[i] = refresh ? UINT32_MAX : 0;
+    }
     if (!stable) {
         s->valid = 0;
         s->backgrounds_changed = s->sprite_tiles_changed = s->palette_changed = 1;
@@ -41,15 +55,14 @@ void leaf_rows_begin(LeafRows *s, const void *image, const void *tiles, const vo
             s->geometry[y] = s->dirty[y] = 1;
         return;
     }
-    int refresh = !s->valid || s->image != image;
     s->valid = 1;
     s->image = image;
     /* The 64 KiB split is for regular tiled layers. Continue comparing
        both regions even when the surface was invalidated. */
     const uint32_t *v = tiles;
-    s->backgrounds_changed = refresh | changed(s->tiles, v, 16384);
-    s->sprite_tiles_changed = refresh | changed(s->tiles + 16384, v + 16384, 8192);
-    s->palette_changed = refresh | changed(s->palette, palette, 256);
+    s->backgrounds_changed = refresh | changed(s->tiles, v, 16384, pages);
+    s->sprite_tiles_changed = refresh | changed(s->tiles + 16384, v + 16384, 8192, NULL);
+    s->palette_changed = refresh | changed(s->palette, palette, 256, NULL);
     refresh = s->backgrounds_changed || s->sprite_tiles_changed;
     const uint32_t *o = sprites;
     for (unsigned y = 0; y < 160; y++)

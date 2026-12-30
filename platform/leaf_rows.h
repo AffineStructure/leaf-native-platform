@@ -16,6 +16,31 @@ void leaf_rows_begin(LeafRows *, const void *image, const void *tiles, const voi
                      const void *sprites, int stable);
 int leaf_row_changed(LeafRows *, unsigned y, const uint16_t *io);
 
+/* Optional tracking for cached backgrounds. One bit per 128-byte page
+   in the 64 KiB background region. Record every page read, including
+   map entries and transparent tiles. Keep the normal row checks. */
+typedef struct {
+    uint32_t bits[16];
+} LeafTilePages;
+static inline void leaf_tile_clear(LeafTilePages *pages) {
+    for (unsigned i = 0; i < 16; ++i)
+        pages->bits[i] = 0;
+}
+static inline void leaf_tile_mark(LeafTilePages *pages, uint16_t byte_offset) {
+    pages->bits[byte_offset >> 12] |= 1u << ((byte_offset >> 7) & 31);
+}
+static inline int leaf_tile_overlap(const LeafTilePages *a, const LeafTilePages *b) {
+    for (unsigned i = 0; i < 16; ++i)
+        if (a->bits[i] & b->bits[i])
+            return 1;
+    return 0;
+}
+/* As leaf_rows_begin, plus an output mask of changed background pages.
+   First use, surface changes and unstable snapshots mark all pages. */
+void leaf_rows_begin_tracked(LeafRows *, const void *image, const void *tiles,
+                             const void *palette, const void *sprites, int stable,
+                             LeafTilePages *changed_pages);
+
 /* Scanline lists are rebuilt after the caller changes any object attributes.
    Entries are in back-to-front order. A mode mask lets a compositor reject
    fast paths when a row contains windows or translucent objects. */

@@ -122,6 +122,22 @@ attributes remain stable. Bounds include wrapped coordinates and doubled
 affine objects. Keep these buffers per renderer instance and avoid allocating
 large arrays on small target stacks.
 
+## Reuse background rows after small tile changes
+
+Use `leaf_rows_begin_tracked` each frame to get a `LeafTilePages` mask of
+changed 128-byte pages in the regular 64 KiB background region. A saved mask
+costs 64 bytes per cached row or 10 KiB for 160 rows. On a rebuild, call
+`leaf_tile_clear` on the row mask and `leaf_tile_mark` with the byte offset
+of every page read. Include map entries, transparent tiles and both pages
+of any read that crosses a boundary.
+
+Invalidate every cached row whose mask overlaps the current changes using
+`leaf_tile_overlap`, even on frames that do not display that row. Reset
+all caches after skipping tracking or changing the layout. Keep separate
+checks for changes in registers, scroll position, modes, and data outside
+the tracked region. This only controls reuse of the background layer.
+Continue calling `leaf_row_changed` and recomposing dirty rows as usual.
+
 ## Measure an input while playback is running
 
 Use a test-only control whose handling changes a visible pixel and emits a

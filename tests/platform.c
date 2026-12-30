@@ -117,6 +117,48 @@ static int row_test(void) {
     VERIFY(leaf_row_changed(&rows, 150, regs));
     return 0;
 }
+static int tile_pages_test(void) {
+    LeafTilePages reads, delta;
+    leaf_rows_begin_tracked(&rows, pixels, tiles, pal, obj, 0, &delta);
+    for (unsigned i = 0; i < 16; ++i)
+        VERIFY(delta.bits[i] == UINT32_MAX);
+    leaf_rows_begin_tracked(&rows, pixels, tiles, pal, obj, 1, &delta);
+    for (unsigned i = 0; i < 16; ++i)
+        VERIFY(delta.bits[i] == UINT32_MAX);
+    /* Touch the last word of each even page and first word of each odd page. */
+    for (unsigned i = 0; i < 512; ++i)
+        tiles[32 * i + (i & 1 ? 0 : 31)] ^= 1;
+    leaf_rows_begin_tracked(&rows, pixels, tiles, pal, obj, 1, &delta);
+    for (unsigned i = 0; i < 16; ++i)
+        VERIFY(delta.bits[i] == UINT32_MAX);
+    tiles[16384] ^= 1;
+    pal[0] ^= 1;
+    leaf_rows_begin_tracked(&rows, pixels, tiles, pal, obj, 1, &delta);
+    VERIFY(rows.sprite_tiles_changed && rows.palette_changed && !rows.backgrounds_changed);
+    for (unsigned i = 0; i < 16; ++i)
+        VERIFY(delta.bits[i] == 0);
+    tiles[31] ^= 1;
+    tiles[1024] ^= 1;
+    tiles[16383] ^= 1;
+    leaf_rows_begin_tracked(&rows, pixels, tiles, pal, obj, 1, &delta);
+    VERIFY(rows.backgrounds_changed && rows.dirty[0]);
+    VERIFY(delta.bits[0] == 1 && delta.bits[1] == 1 && delta.bits[15] == 0x80000000u);
+    leaf_tile_clear(&reads);
+    leaf_tile_mark(&reads, 128);
+    leaf_tile_mark(&reads, 4095);
+    VERIFY(!leaf_tile_overlap(&reads, &delta));
+    leaf_tile_mark(&reads, 0);
+    VERIFY(leaf_tile_overlap(&reads, &delta));
+    leaf_tile_clear(&reads);
+    leaf_tile_mark(&reads, 65535);
+    VERIFY(leaf_tile_overlap(&reads, &delta));
+    leaf_rows_begin_tracked(&rows, lcd, tiles, pal, obj, 1, &delta);
+    for (unsigned i = 0; i < 16; ++i)
+        VERIFY(delta.bits[i] == UINT32_MAX);
+    leaf_rows_begin_tracked(&rows, lcd, tiles, pal, obj, 1, &delta);
+    VERIFY(!leaf_tile_overlap(&reads, &delta));
+    return 0;
+}
 static uint8_t flash[LEAF_FLASH_SIZE];
 static void store32(uint8_t *s, uint32_t v) {
     for (unsigned j = 0; j < 4; j++)
@@ -157,6 +199,8 @@ int platform_tests(void) {
         result = partial_blit_test();
     if (!result)
         result = row_test();
+    if (!result)
+        result = tile_pages_test();
     if (!result)
         result = flash_test();
     return result;
