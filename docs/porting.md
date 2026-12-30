@@ -200,3 +200,26 @@ unequal frame or sample counts, lost frames, errors or internal silence.
 Verify sequence numbers and capture coverage separately. Matching totals
 cannot detect a duplicated frame replacing a missing one or a dropout
 shorter than a monitoring block.
+
+## Limit redraws after a sprite edit
+
+Use `leaf_rows_begin_objects` to track changes on the 240 × 160 surface.
+It accepts the same inputs as `leaf_rows_begin_tracked` and an optional
+background page mask. Rebuild all consumers after updating the header
+because `LeafRows` now contains additional per-row state.
+
+- Continue calling `leaf_row_changed` for each scanline. The final screen
+  row can change even when its background remains reusable.
+- `objects_dirty[y]` covers changes to object attributes, tiles and
+  shared affine coefficients. Check the display and mosaic registers
+  separately when retaining object geometry across frames.
+- Invalidate cached colors for relevant palette edits. An object palette
+  edit alone can reuse cached indices. Background colors can use
+  `background_palette_changed`.
+- Pass false for stability if any tile, palette or object memory may
+  change during the scan. The next stable frame refreshes the snapshot.
+
+With stable snapshots the tracker tests both tile strides, includes
+wraparound, and treats affine or mosaic tile damage conservatively. It
+checks old and new bounds when a sprite moves. The original entry points
+still use conservative whole-surface invalidation for sprite tile edits.

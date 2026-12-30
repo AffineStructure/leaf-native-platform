@@ -1,6 +1,7 @@
 #ifndef LEAF_ROWS_H
 #define LEAF_ROWS_H
 #include "leaf.h"
+#define LEAF_OBJECT_ROWS 1
 
 /* Conservatively invalidate retained RGB565 rows. The caller guarantees that
    tile, palette and object memory stay constant for the whole raster pass.
@@ -8,7 +9,11 @@
 typedef struct {
     uint32_t tiles[24576], palette[256], sprites[256], registers[LEAF_H][13];
     uint8_t dirty[LEAF_H], geometry[LEAF_H];
+    /* Object geometry only. Includes attributes, affine coefficients, tile
+       edits and surface reset. Excludes register, BG and palette changes. */
+    uint8_t objects_dirty[LEAF_H];
     uint8_t backgrounds_changed, sprite_tiles_changed, palette_changed;
+    uint8_t background_palette_changed;
     int valid;
     const void *image;
 } LeafRows;
@@ -38,6 +43,14 @@ static inline int leaf_tile_overlap(const LeafTilePages *a, const LeafTilePages 
 /* As leaf_rows_begin, plus an output mask of changed background pages.
    First use, surface changes and unstable snapshots mark all pages. */
 void leaf_rows_begin_tracked(LeafRows *, const void *image, const void *tiles,
+                             const void *palette, const void *sprites, int stable,
+                             LeafTilePages *changed_pages);
+
+/* Like leaf_rows_begin_tracked, with finer sprite damage on the fixed
+   240x160 screen. Check leaf_row_changed for each line as usual. A retained
+   object cache must also check mapping and mosaic registers independently.
+   Both sprite mapping strides are covered, even if they vary by scanline. */
+void leaf_rows_begin_objects(LeafRows *, const void *image, const void *tiles,
                              const void *palette, const void *sprites, int stable,
                              LeafTilePages *changed_pages);
 
