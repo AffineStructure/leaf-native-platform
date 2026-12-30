@@ -179,3 +179,24 @@ original event timestamp. Adjacent up/down events with matching timestamps
 are treated as auto-repeat. A new press with a different timestamp keeps
 its own edge. Call release_all(notify=False) only if the guest also received
 an explicit reset, such as a pause that releases every button.
+
+## Verify delivery during continuous playback
+
+Run `python3 tools/continuity.py < playback.csv` on one row of counters
+per trial. Include this header.
+
+```csv
+frames,drawn,presented,mixed_pairs,received_pairs,monitor_blocks,peak,silent_blocks,lost_frames,transport_errors
+```
+
+Count actual updates, draws and presentations. Count stereo sample pairs
+at both ends of the same transport before resampling. Use an independent
+output monitor and record its block count, maximum absolute sample and
+number of fully silent blocks between onset and end. Document the block
+duration and use a signal expected to remain active. Split around
+intentional pauses. The tool rejects an empty monitor, an all-zero signal,
+unequal frame or sample counts, lost frames, errors or internal silence.
+
+Verify sequence numbers and capture coverage separately. Matching totals
+cannot detect a duplicated frame replacing a missing one or a dropout
+shorter than a monitoring block.

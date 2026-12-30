@@ -27,6 +27,8 @@ ALLOWED = {
     "tests/test_timing.py",
     "tools/timing.py",
     "tools/latency.py",
+    "tools/continuity.py",
+    "tests/test_continuity.py",
     "host/input_sources.py",
     "tests/test_input_sources.py",
     "lib/leaf_clock.h",
