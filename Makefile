@@ -20,6 +20,7 @@ sanitize:
 
 check: test sanitize demo
 	python3 -B tests/test_timing.py
+	python3 -B tests/test_input_sources.py
 	python3 tools/audit.py
 
 clean:

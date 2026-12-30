@@ -28,6 +28,7 @@ index in a Git checkout. Stage intended file additions before running it.
 | [Frame loop and controls](platform/leaf.h) | Supply step, render, present, VBlank and additional sound callbacks |
 | [Display](platform/leaf.c) | Scale 240 × 160 RGB565 pixels by 3 and center them with 40-pixel margins |
 | [Retained rows](platform/leaf_rows.h) | Reuse pixels only when the inputs for that row are unchanged |
+| [Input sources](host/input_sources.py) | Keep a button held while any keyboard, pointer or controller binding remains down |
 | [Frame pacing](platform/leaf_pace.h) | Fractional deadlines, audio queue readiness and wrap-safe microsecond timing |
 | [Latency audit](tools/latency.py) | Check input-to-picture and input-to-sound timestamps against a strict threshold |
 | [Windows CE](platform/wince.c) | A GDI surface and a local clock through the external SH-4 ABI bridge |

@@ -137,3 +137,29 @@ Empty responses and non-monotonic inputs are rejected. A delay of 150 ms or
 more on either path gives a nonzero exit status. The tool reports the
 median, 95th percentile, maximum and miss count. It cannot measure a
 physical speaker or display beyond the selected instrumentation points.
+
+## Combining keyboard and pointer input
+
+On the host, use one ButtonSources instance per player. The first physical
+press sends a logical down edge. Releasing another binding for the same
+button has no effect while the original press remains held.
+
+```python
+from host.input_sources import ButtonSources
+
+edges = []
+pad = ButtonSources(lambda button, down: edges.append((button, down)))
+pad.press(("keyboard", 42), "A")
+pad.press(("touch", 1), "A")
+pad.release(("touch", 1))
+assert edges == [("A", True)]
+pad.release_all()
+assert edges == [("A", True), ("A", False)]
+```
+
+Call release_all on focus loss or disconnect. For an X11 event loop, supply
+a deferred callback such as Tk's after_idle, a physical keycode and the
+original event timestamp. Adjacent up/down events with matching timestamps
+are treated as auto-repeat. A new press with a different timestamp keeps
+its own edge. Call release_all(notify=False) only if the guest also received
+an explicit reset, such as a pause that releases every button.
