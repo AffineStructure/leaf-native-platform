@@ -74,3 +74,66 @@ A target of 40 FPS permits 25 ms per frame. Split entrance effects, active
 gameplay and menus into separate runs, with the same input and audio settings.
 Use an independent screenshot or checksum to verify the pixels as well as the
 frame count. Avoid including game images or recorded audio in public fixtures.
+
+## Reducing the output backlog
+
+Use `leaf_frame_keep(loop, app, pixels, LEAF_MAX_TICKS)` to consume exactly
+one pending tick, one game update and one presentation per call. Call again
+while work remains. The existing `leaf_frame` keeps its original behavior.
+A small intermediate limit can help a scrolling field catch up on audio
+while still presenting every game update. Do not count an audio-only tick
+as an additional game frame.
+
+[leaf_pace.h](../platform/leaf_pace.h) provides a fractional presentation
+clock. Initialize a separate LeafPacer for each stream with leaf_pacer_reset.
+Use monotonic microseconds, including for the startup lead. Pass a nonzero
+ready flag to leaf_present_due only when the next consecutive frame is
+available. On success, submit exactly one frame. Reset after pause or mode
+changes. The fractional carry prevents accumulating a rounded tick error.
+The wrap-safe comparison requires gaps below half the 32-bit time range.
+
+leaf_audio_ready checks both elapsed time from the first packet and the
+number of queued stereo pairs. This keeps a burst of packets from starting
+an unstable stream too early. The caller owns the actual queue, pacing,
+overflow and drain policy. Use the playback device clock, bound the queue
+and count all underruns. Choose the smallest lead that passes repeated tests
+on the target machine. A large lead directly increases input delay.
+
+## Keeping less work on the display path
+
+LeafRows now tracks background tiles, sprite tiles and palettes separately
+for a regular tiled layout with a 64 KiB background and a 32 KiB sprite
+region. Recompile code using LeafRows because the structure has grown.
+Call leaf_row_changed for each row even if only one register changed.
+After the pass, leaf_blit_rows accepts the dirty array. An invalid output
+surface always gets a complete first paint. Retain the original leaf_blit
+when the application cannot provide a trusted damage mask.
+
+For palette fades, cache the visible color indices. If geometry[y] is clear
+and only the palette changed, leaf_recolor_row maps the cached indices to
+the current output palette. Keep a fallback for effects that combine multiple
+layers. leaf_mix555 handles two colors whose weights sum to 16. It uses
+integer arithmetic and truncates each channel independently.
+
+leaf_index_sprites builds per-row lists from 128 aligned eight-byte object
+records. Each list runs in descending object-index order. The modes field is
+a bit mask of the modes present on that row. Use the index only while object
+attributes remain stable. Bounds include wrapped coordinates and doubled
+affine objects. Keep these buffers per renderer instance and avoid allocating
+large arrays on small target stacks.
+
+## Measure an input while playback is running
+
+Use a test-only control whose handling changes a visible pixel and emits a
+short diagnostic click through the regular mixer. Timestamp dispatch, the
+first presentation containing that response and the first detected click on
+the output monitor. Record all three on one monotonic clock. Run separate
+unmodified playback checks for silence and dropped samples. Also check a
+real menu because its own animations can introduce more delay.
+
+Pipe a CSV with columns `input_us,visible_us,audible_us` into
+`python3 tools/latency.py`. Include a row for every press, even a missed one.
+Empty responses and non-monotonic inputs are rejected. A delay of 150 ms or
+more on either path gives a nonzero exit status. The tool reports the
+median, 95th percentile, maximum and miss count. It cannot measure a
+physical speaker or display beyond the selected instrumentation points.

@@ -18,7 +18,7 @@ make check
 On the test machines the demo printed `120 frames, 44301 stereo frames, LCD
 f2037ec5`. The last value is a diagnostic checksum over the little-endian
 800 × 480 surface. `make check` also runs the address and undefined-behavior
-sanitizers, two timing tests and a Python 3 file audit. The audit uses the
+sanitizers, timing and latency tests and a Python 3 file audit. The audit uses the
 index in a Git checkout. Stage intended file additions before running it.
 
 ## What runs where
@@ -28,6 +28,8 @@ index in a Git checkout. Stage intended file additions before running it.
 | [Frame loop and controls](platform/leaf.h) | Supply step, render, present, VBlank and additional sound callbacks |
 | [Display](platform/leaf.c) | Scale 240 × 160 RGB565 pixels by 3 and center them with 40-pixel margins |
 | [Retained rows](platform/leaf_rows.h) | Reuse pixels only when the inputs for that row are unchanged |
+| [Frame pacing](platform/leaf_pace.h) | Fractional deadlines, audio queue readiness and wrap-safe microsecond timing |
+| [Latency audit](tools/latency.py) | Check input-to-picture and input-to-sound timestamps against a strict threshold |
 | [Windows CE](platform/wince.c) | A GDI surface and a local clock through the external SH-4 ABI bridge |
 | [Stereo mixer](docs/audio.md) | Integer PCM, chip channels, sample-rate conversion and output counters |
 | [Save slots](platform/leaf_save.h) | Validate both generations of a rotating 128 KiB flash save using a supplied layout |

@@ -1,6 +1,6 @@
 /* In-memory arithmetic tests. No media files, audio device or system clock. */
-#include "leaf_pcm.h"
 #include "leaf_clock.h"
+#include "leaf_pcm.h"
 #ifndef TEST_FREESTANDING
 #include <stdio.h>
 #endif
@@ -118,6 +118,7 @@ static int check_output(void) {
 }
 
 int platform_tests(void);
+int pace_tests(void);
 int test_all(void) {
     int r = check_voice();
     if (!r)
@@ -128,6 +129,8 @@ int test_all(void) {
         r = check_output();
     if (!r)
         r = platform_tests();
+    if (!r)
+        r = pace_tests();
     return r;
 }
 #ifndef TEST_FREESTANDING

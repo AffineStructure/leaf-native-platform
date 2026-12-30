@@ -3,7 +3,7 @@ HEADERS = $(wildcard platform/*.h lib/*.h)
 CC ?= cc
 CFLAGS ?= -O2
 FLAGS = -std=c11 -Wall -Wextra -Wpedantic -Werror -Ilib -Iplatform -fno-strict-aliasing
-SRC = lib/leaf_pcm.c $(CORE) tests/test.c tests/platform.c
+SRC = lib/leaf_pcm.c $(CORE) tests/test.c tests/platform.c tests/pace.c
 .PHONY: test sanitize check clean
 
 test: build/test

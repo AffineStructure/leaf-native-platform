@@ -55,9 +55,16 @@ void leaf_tick(LeafLoop *);
 /* Returns 1 after one presentation, 0 when waiting and -1 on invalid callbacks. */
 int leaf_frame(LeafLoop *, const LeafApp *, uint32_t *pixels);
 
+/* Preserve up to keep elapsed ticks for future game updates. LEAF_MAX_TICKS
+   selects one update and one audio tick at a time. Zero is the leaf_frame policy. */
+int leaf_frame_keep(LeafLoop *, const LeafApp *, uint32_t *pixels, unsigned keep);
+
 /* Aligned little-endian words. Source pixels have RGB565 in the low half.
    The application owns the 800 x 480 surface and clears both side margins. */
 void leaf_blit(LeafDisplay *, const uint32_t *pixels);
+/* If dirty is non-null, each nonzero byte marks a source row to process.
+   An invalid surface always triggers a full repaint. */
+void leaf_blit_rows(LeafDisplay *, const uint32_t *, const uint8_t *dirty);
 uint32_t leaf_hash(const void *, size_t);
 typedef struct {
     uint16_t year, month, weekday, day, hour, minute, second, ms;

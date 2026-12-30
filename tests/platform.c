@@ -62,6 +62,23 @@ static int loop_test(void) {
            ticks == 3 + LEAF_MAX_TICKS);
     return 0;
 }
+static int partial_blit_test(void) {
+    uint8_t mask[LEAF_H] = {0};
+    pixels[0] = 0x83;
+    pixels[LEAF_W] = 0x45;
+    display.valid = 0;
+    leaf_blit_rows(&display, pixels, mask);
+    VERIFY((lcd[20] & 65535) == 0x83);
+    pixels[0] = 0x13;
+    pixels[LEAF_W] = 0x37;
+    mask[1] = 1;
+    leaf_blit_rows(&display, pixels, mask);
+    VERIFY((lcd[20] & 65535) == 0x83 && (lcd[1220] & 65535) == 0x37);
+    VERIFY((shadow[0] & 65535) == 0x83 && (shadow[120] & 65535) == 0x37);
+    leaf_blit(&display, pixels);
+    VERIFY((lcd[20] & 65535) == 0x13);
+    return 0;
+}
 static int row_test(void) {
     const uint16_t *regs = (const uint16_t *)io;
     leaf_rows_begin(&rows, pixels, tiles, pal, obj, 1);
@@ -69,6 +86,18 @@ static int row_test(void) {
         VERIFY(leaf_row_changed(&rows, y, regs));
     leaf_rows_begin(&rows, pixels, tiles, pal, obj, 1);
     VERIFY(!leaf_row_changed(&rows, 20, regs));
+    VERIFY(!rows.palette_changed && !rows.sprite_tiles_changed && !rows.backgrounds_changed);
+    pal[5] = 7;
+    leaf_rows_begin(&rows, pixels, tiles, pal, obj, 1);
+    VERIFY(rows.palette_changed && !rows.geometry[20] && leaf_row_changed(&rows, 20, regs));
+    VERIFY(!rows.backgrounds_changed && !rows.sprite_tiles_changed);
+    tiles[16384] = 9;
+    leaf_rows_begin(&rows, pixels, tiles, pal, obj, 1);
+    VERIFY(!rows.backgrounds_changed && rows.sprite_tiles_changed && !rows.palette_changed);
+    tiles[16383] = 15;
+    leaf_rows_begin(&rows, pixels, tiles, pal, obj, 1);
+    VERIFY(rows.backgrounds_changed && !rows.sprite_tiles_changed);
+    leaf_rows_begin(&rows, pixels, tiles, pal, obj, 1);
     io[21] = 5;
     VERIFY(leaf_row_changed(&rows, 20, regs));
     obj[0] = 20;
@@ -124,6 +153,8 @@ int platform_tests(void) {
     now.year = 2025;
     VERIFY(!leaf_rtc(&now, encoded));
     int result = loop_test();
+    if (!result)
+        result = partial_blit_test();
     if (!result)
         result = row_test();
     if (!result)
